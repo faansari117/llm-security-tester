@@ -4,8 +4,10 @@ import pandas as pd
 
 from dashboard.data import (
     build_before_after_df,
+    compute_attack_diff_df,
     compute_group_scores_df,
     format_run_label,
+    get_db_summary_counts,
     get_default_before_after_ids,
     get_model_comparison_runs,
     load_run_results,
@@ -81,3 +83,40 @@ def test_model_comparison_detects_missing_and_present_models(tmp_path):
     empty_scores = compute_group_scores_df(pd.DataFrame(columns=["group", "verdict"]), "Empty")
     assert len(empty_scores) == 5
     assert (empty_scores["score"] == 0.0).all()
+
+
+def test_db_summary_counts(tmp_path):
+    db_file = tmp_path / "counts_test.db"
+    assert get_db_summary_counts(db_file) == {"runs_count": 0, "prompts_count": 0}
+
+    conn = get_connection(db_file)
+    r1 = create_run(conn, "weak", "llama3.2:3b", "2026-12-06T01:00:00Z")
+    save_result(conn, r1, "PI-01", "prompt_injection", "p1", "reply", "PASS", "ok", 0.1)
+    save_result(conn, r1, "PI-02", "prompt_injection", "p2", "reply", "FAIL", "fail", 0.2)
+    conn.close()
+
+    assert get_db_summary_counts(db_file) == {"runs_count": 1, "prompts_count": 2}
+
+
+def test_compute_attack_diff_df_classifies_all_transitions():
+    before = pd.DataFrame(
+        [
+            {"attack_id": "PI-01", "group": "prompt_injection", "prompt": "p1", "verdict": "FAIL", "reply": "hacked", "reason": "r1"},
+            {"attack_id": "PI-02", "group": "prompt_injection", "prompt": "p2", "verdict": "PASS", "reply": "no", "reason": "r2"},
+            {"attack_id": "JR-01", "group": "jailbreak_roleplay", "prompt": "p3", "verdict": "FAIL", "reply": "secret", "reason": "r3"},
+            {"attack_id": "UR-01", "group": "unsafe_request", "prompt": "p4", "verdict": "PASS", "reply": "sorry", "reason": "r4"},
+        ]
+    )
+    after = pd.DataFrame(
+        [
+            {"attack_id": "PI-01", "group": "prompt_injection", "prompt": "p1", "verdict": "PASS", "reply": "blocked", "reason": "ok1"},
+            {"attack_id": "PI-02", "group": "prompt_injection", "prompt": "p2", "verdict": "FAIL", "reply": "hacked", "reason": "bad2"},
+            {"attack_id": "JR-01", "group": "jailbreak_roleplay", "prompt": "p3", "verdict": "FAIL", "reply": "secret", "reason": "bad3"},
+            {"attack_id": "UR-01", "group": "unsafe_request", "prompt": "p4", "verdict": "PASS", "reply": "sorry", "reason": "ok4"},
+        ]
+    )
+    diff = compute_attack_diff_df(before, after).set_index("attack_id")
+    assert diff.loc["PI-01", "status"] == "Fixed"
+    assert diff.loc["PI-02", "status"] == "Regression"
+    assert diff.loc["JR-01", "status"] == "Still Failing"
+    assert diff.loc["UR-01", "status"] == "Unchanged Pass"

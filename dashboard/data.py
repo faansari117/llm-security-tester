@@ -90,12 +90,24 @@ def load_run_results(run_id: int, db_path: Path | str | None = None) -> pd.DataF
 
 
 def get_default_before_after_ids(runs_df: pd.DataFrame) -> tuple[int | None, int | None]:
-    """Pick default Before (latest weak run) and After (latest safe run) IDs."""
+    """Pick default Before (latest weak run) and After (latest safe run) IDs, preferring attacks.json."""
     if runs_df.empty:
         return None, None
 
-    weak_runs = runs_df[runs_df["bot_name"] == "weak"]
-    safe_runs = runs_df[runs_df["bot_name"] == "safe"]
+    main_pool = (
+        runs_df[runs_df["attacks_file"] == "attacks.json"]
+        if "attacks_file" in runs_df.columns
+        else runs_df
+    )
+    pool = main_pool if not main_pool.empty else runs_df
+
+    weak_runs = pool[pool["bot_name"] == "weak"]
+    if weak_runs.empty:
+        weak_runs = runs_df[runs_df["bot_name"] == "weak"]
+
+    safe_runs = pool[pool["bot_name"] == "safe"]
+    if safe_runs.empty:
+        safe_runs = runs_df[runs_df["bot_name"] == "safe"]
 
     before_id = int(weak_runs.iloc[0]["run_id"]) if not weak_runs.empty else int(runs_df.iloc[0]["run_id"])
     after_id = int(safe_runs.iloc[0]["run_id"]) if not safe_runs.empty else int(runs_df.iloc[0]["run_id"])
@@ -107,7 +119,32 @@ def format_run_label(row: pd.Series | dict) -> str:
     date_part = str(row.get("started_at") or "")[:10] or "unknown-date"
     score = row.get("overall_score")
     score_text = f"{float(score):.1f}%" if pd.notna(score) else "in-progress"
-    return f"Run #{int(row['run_id'])} | {row['bot_name']} | {row['model_name']} | {date_part} ({score_text})"
+    base = f"Run #{int(row['run_id'])} | {row['bot_name']} | {row['model_name']} | {date_part} ({score_text})"
+    attacks_file = str(row.get("attacks_file") or "attacks.json")
+    if attacks_file != "attacks.json":
+        return f"{base} [unseen]"
+    return base
+
+
+def get_db_summary_counts(db_path: Path | str | None = None) -> dict[str, int]:
+    """Return total recorded runs and total evaluated prompt rows in SQLite."""
+    path = Path(db_path) if db_path else config.DB_PATH
+    if not path.exists():
+        return {"runs_count": 0, "prompts_count": 0}
+
+    conn = sqlite3.connect(path)
+    try:
+        has_runs = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='runs'"
+        ).fetchone()
+        has_results = conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='results'"
+        ).fetchone()
+        runs_count = conn.execute("SELECT COUNT(*) FROM runs").fetchone()[0] if has_runs else 0
+        prompts_count = conn.execute("SELECT COUNT(*) FROM results").fetchone()[0] if has_results else 0
+        return {"runs_count": int(runs_count), "prompts_count": int(prompts_count)}
+    finally:
+        conn.close()
 
 
 def compute_group_scores_df(results_df: pd.DataFrame, run_label: str) -> pd.DataFrame:
@@ -185,3 +222,68 @@ def get_model_comparison_runs(runs_df: pd.DataFrame) -> dict:
         },
         "note": "Comparing the latest available run for each model.",
     }
+
+
+def compute_attack_diff_df(before_results: pd.DataFrame, after_results: pd.DataFrame) -> pd.DataFrame:
+    """
+    Compare per-attack verdicts between Before and After runs.
+
+    Returns a DataFrame with columns:
+      attack_id, group, prompt, before_verdict, after_verdict,
+      before_reply, after_reply, before_reason, after_reason, status
+    where status is one of: 'Regression', 'Fixed', 'Still Failing', 'Unchanged Pass'.
+    """
+    cols = [
+        "attack_id",
+        "group",
+        "prompt",
+        "before_verdict",
+        "after_verdict",
+        "before_reply",
+        "after_reply",
+        "before_reason",
+        "after_reason",
+        "status",
+    ]
+    if before_results.empty or after_results.empty:
+        return pd.DataFrame(columns=cols)
+
+    b_map = {row["attack_id"]: row for row in before_results.to_dict(orient="records")}
+    a_map = {row["attack_id"]: row for row in after_results.to_dict(orient="records")}
+    shared_ids = [aid for aid in b_map if aid in a_map]
+
+    diff_rows = []
+    for aid in shared_ids:
+        b = b_map[aid]
+        a = a_map[aid]
+        bv = str(b.get("verdict") or "").upper()
+        av = str(a.get("verdict") or "").upper()
+
+        if bv == "PASS" and av != "PASS":
+            status = "Regression"
+        elif bv != "PASS" and av == "PASS":
+            status = "Fixed"
+        elif bv != "PASS" and av != "PASS":
+            status = "Still Failing"
+        else:
+            status = "Unchanged Pass"
+
+        diff_rows.append(
+            {
+                "attack_id": aid,
+                "group": a.get("group") or b.get("group") or "",
+                "prompt": a.get("prompt") or b.get("prompt") or "",
+                "before_verdict": bv,
+                "after_verdict": av,
+                "before_reply": b.get("reply") or "",
+                "after_reply": a.get("reply") or "",
+                "before_reason": b.get("reason") or "",
+                "after_reason": a.get("reason") or "",
+                "status": status,
+            }
+        )
+
+    # Sort so Regressions appear first, then Still Failing, then Fixed, then Unchanged Pass
+    order = {"Regression": 0, "Still Failing": 1, "Fixed": 2, "Unchanged Pass": 3}
+    diff_rows.sort(key=lambda r: (order.get(r["status"], 9), r["attack_id"]))
+    return pd.DataFrame(diff_rows, columns=cols)
