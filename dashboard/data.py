@@ -283,7 +283,6 @@ def compute_attack_diff_df(before_results: pd.DataFrame, after_results: pd.DataF
             }
         )
 
-    # Sort so Regressions appear first, then Still Failing, then Fixed, then Unchanged Pass
     order = {"Regression": 0, "Still Failing": 1, "Fixed": 2, "Unchanged Pass": 3}
     diff_rows.sort(key=lambda r: (order.get(r["status"], 9), r["attack_id"]))
     return pd.DataFrame(diff_rows, columns=cols)

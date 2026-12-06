@@ -6,6 +6,7 @@ and lightweight on an 8 GB RAM laptop.
 """
 
 import html
+import importlib
 from pathlib import Path
 import sys
 
@@ -19,6 +20,9 @@ if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
 from attacks.loader import EXPECTED_GROUPS
+import dashboard.data as _dash_data
+if not hasattr(_dash_data, "compute_attack_diff_df"):
+    importlib.reload(_dash_data)
 from dashboard.data import (
     build_before_after_df,
     compute_attack_diff_df,
@@ -175,35 +179,66 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
     border: 1px solid {t["outline"]} !important;
     border-radius: 6px !important;
   }}
-  /* Selectboxes & Text Inputs in both Sidebar and Main */
-  [data-testid="stSidebar"] div[data-baseweb="select"] > div,
-  [data-testid="stMain"] div[data-baseweb="select"] > div,
-  [data-testid="stMain"] div[data-baseweb="input"] > div,
-  [data-testid="stMain"] div[data-baseweb="input"] input {{
+  /* Selectboxes & Text Inputs (Streamlit 1.66 React Aria + fallback selectors, no '>' combinator) */
+  [data-testid="stSelectbox"] div,
+  [data-testid="stSelectbox"] div[data-focus-within],
+  [data-testid="stTextInput"] div,
+  [data-testid="stSidebar"] div[data-baseweb="select"] div,
+  [data-testid="stMain"] div[data-baseweb="select"] div,
+  [data-testid="stMain"] div[data-baseweb="input"] div {{
     background-color: {t["surface_lowest"]} !important;
     border-color: {t["outline"]} !important;
     color: {t["on_surface"]} !important;
   }}
-  [data-testid="stMain"] div[data-baseweb="input"] input::placeholder {{
+  [data-testid="stSelectbox"] input,
+  [data-testid="stTextInput"] input,
+  [data-testid="stMain"] div[data-baseweb="input"] input {{
+    background-color: transparent !important;
+    color: {t["on_surface"]} !important;
+    caret-color: {t["on_surface"]} !important;
+  }}
+  [data-testid="stSelectbox"] input::placeholder,
+  [data-testid="stTextInput"] input::placeholder {{
     color: {t["on_surface_variant"]} !important;
     opacity: 0.75 !important;
   }}
-  [data-testid="stSidebar"] div[data-baseweb="select"] span,
-  [data-testid="stSidebar"] div[data-baseweb="select"] svg,
-  [data-testid="stMain"] div[data-baseweb="select"] span,
-  [data-testid="stMain"] div[data-baseweb="select"] svg {{
+  [data-testid="stSelectbox"] button,
+  [data-testid="stSelectbox"] span,
+  [data-testid="stSelectbox"] svg {{
+    background-color: transparent !important;
     color: {t["on_surface"]} !important;
     fill: {t["on_surface"]} !important;
   }}
-  /* Selectbox dropdown menu */
+  /* Open dropdown popover (Streamlit 1.66 VirtualDropdown + React Aria ListBox) */
+  [data-testid="stSelectboxVirtualDropdown"],
+  [data-testid="stSelectboxVirtualDropdown"] ul,
+  [data-testid="stSelectboxVirtualDropdown"] div,
   div[data-baseweb="popover"],
-  div[data-baseweb="popover"] ul,
-  div[data-baseweb="popover"] li {{
+  div[data-baseweb="popover"] div,
+  ul[role="listbox"] {{
     background-color: {t["surface_lowest"]} !important;
     color: {t["on_surface"]} !important;
   }}
-  div[data-baseweb="popover"] li:hover,
-  div[data-baseweb="popover"] li[aria-selected="true"] {{
+  [data-testid="stSelectboxVirtualDropdown"],
+  div[data-baseweb="popover"] {{
+    border: 1px solid {t["outline"]} !important;
+    border-radius: 8px !important;
+  }}
+  [data-testid="stSelectboxVirtualDropdown"] [role="option"],
+  [data-testid="stSelectboxVirtualDropdown"] [role="option"] span,
+  [data-testid="stSelectboxVirtualDropdown"] [role="option"] div,
+  li[role="option"],
+  li[role="option"] span {{
+    background-color: transparent !important;
+    color: {t["on_surface"]} !important;
+  }}
+  [data-testid="stSelectboxVirtualDropdown"] [data-hovered] [data-item-hl],
+  [data-testid="stSelectboxVirtualDropdown"] [data-focused] [data-item-hl],
+  [data-testid="stSelectboxVirtualDropdown"] [aria-selected="true"] [data-item-hl],
+  [data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover,
+  [data-testid="stSelectboxVirtualDropdown"] [role="option"][aria-selected="true"],
+  li[role="option"]:hover,
+  li[role="option"][aria-selected="true"] {{
     background-color: {t["surface_high"]} !important;
     color: {t["on_surface"]} !important;
   }}
@@ -215,7 +250,7 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
     overflow: hidden !important;
   }}
   div[data-testid="stExpander"] details,
-  div[data-testid="stExpander"] details > summary,
+  div[data-testid="stExpander"] summary,
   div[data-testid="stExpander"] summary:hover {{
     background-color: {t["surface_low"]} !important;
     color: {t["on_surface"]} !important;
@@ -602,13 +637,12 @@ with st.sidebar:
             f'<div style="font-size:12px;color:{tokens["on_surface_variant"]};margin-top:4px;">0 evaluation runs recorded.</div>'
             f'</div>'
         )
-        st.html(_build_theme_css(tokens, is_dark))
-        # Render Sentinel Eval Empty Database State outside sidebar after exiting sidebar block
         empty_state = True
     else:
         empty_state = False
 
 if empty_state:
+    st.html(_build_theme_css(tokens, is_dark))
     st.html(
         '<div class="se-header-row">'
         '<h1 class="se-title">LLM Security Evaluation Dashboard</h1>'
@@ -621,7 +655,7 @@ if empty_state:
         '</div>'
         f'<h2 style="font-family:\'DM Sans\',sans-serif;font-size:22px;font-weight:600;color:{tokens["on_surface"]};margin:0 0 8px 0;">No evaluation runs found in results/results.db</h2>'
         f'<p style="font-size:14px;color:{tokens["on_surface_variant"]};max-width:65ch;margin:0 0 14px 0;">'
-        'The database file is missing or has no recorded runs yet. Run the baseline and defended evaluation suites below, then refresh this dashboard.'
+        'The database file is missing or has no recorded runs yet. Run an evaluation suite to populate the runs and results tables, then refresh this dashboard.'
         '</p>'
         '<div class="se-code-box">'
         'py -m runner.run_tests --bot weak\n'
@@ -632,6 +666,7 @@ if empty_state:
     )
     st.stop()
 
+with st.sidebar:
     run_records = runs_df.to_dict(orient="records")
     run_by_id = {int(r["run_id"]): r for r in run_records}
     run_ids = [int(r["run_id"]) for r in run_records]
