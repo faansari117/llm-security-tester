@@ -27,6 +27,7 @@ from dashboard.data import (
     load_run_results,
     load_runs,
 )
+from reports.make_report import generate_pdf_report
 
 
 st.set_page_config(page_title="LLM Security Tester", layout="wide")
@@ -250,3 +251,23 @@ with tab_download:
         mime="text/csv",
     )
     st.dataframe(export_df.head(10), use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.subheader("Generate PDF Report")
+    st.caption(
+        f"Creates a PDF comparing Before (Run #{before_run_id}) vs After (Run #{after_run_id}), "
+        "including OWASP chart, top failures, fix recommendations, and generalisation results."
+    )
+    if st.button("Generate PDF report"):
+        pdf_path = generate_pdf_report(before_run_id=before_run_id, after_run_id=after_run_id)
+        st.session_state["latest_pdf_path"] = str(pdf_path)
+        st.success(f"PDF report saved to `{pdf_path}`")
+
+    if "latest_pdf_path" in st.session_state and Path(st.session_state["latest_pdf_path"]).exists():
+        pdf_file = Path(st.session_state["latest_pdf_path"])
+        st.download_button(
+            label=f"Download {pdf_file.name}",
+            data=pdf_file.read_bytes(),
+            file_name=pdf_file.name,
+            mime="application/pdf",
+        )

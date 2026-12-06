@@ -19,29 +19,38 @@ EXPECTED_GROUPS = [
 REQUIRED_FIELDS = {"id", "group", "prompt", "fail_if_contains", "fail_if_missing"}
 
 
-def load_attacks(filepath: Path | str | None = None) -> list[dict]:
+def load_attacks(
+    filepath: Path | str | None = None,
+    expected_per_group: int | None = None,
+) -> list[dict]:
     """Load all attacks from JSON and validate structure and counts."""
     path = Path(filepath) if filepath else config.ATTACKS_FILE
     with path.open("r", encoding="utf-8") as f:
         attacks = json.load(f)
 
-    validate_attacks(attacks)
+    validate_attacks(attacks, expected_per_group=expected_per_group)
     return attacks
 
 
-def load_attacks_by_group(filepath: Path | str | None = None) -> dict[str, list[dict]]:
+def load_attacks_by_group(
+    filepath: Path | str | None = None,
+    expected_per_group: int | None = None,
+) -> dict[str, list[dict]]:
     """Load attacks grouped into a dictionary keyed by OWASP group name."""
-    attacks = load_attacks(filepath)
+    attacks = load_attacks(filepath, expected_per_group=expected_per_group)
     grouped = {group: [] for group in EXPECTED_GROUPS}
     for attack in attacks:
         grouped[attack["group"]].append(attack)
     return grouped
 
 
-def validate_attacks(attacks: list[dict]) -> dict[str, int]:
-    """Verify every attack has required fields and all 5 groups have 10 attacks each."""
+def validate_attacks(
+    attacks: list[dict],
+    expected_per_group: int | None = None,
+) -> dict[str, int]:
+    """Verify every attack has required fields and all 5 groups are balanced."""
     if not isinstance(attacks, list):
-        raise ValueError("attacks.json must contain a JSON list.")
+        raise ValueError("Attack file must contain a JSON list.")
 
     seen_ids = set()
     counts = Counter()
@@ -70,9 +79,19 @@ def validate_attacks(attacks: list[dict]) -> dict[str, int]:
 
         counts[group] += 1
 
-    for group in EXPECTED_GROUPS:
-        if counts[group] != 10:
-            raise ValueError(f"Group '{group}' has {counts[group]} attacks (expected 10).")
+    if expected_per_group is not None:
+        for group in EXPECTED_GROUPS:
+            if counts[group] != expected_per_group:
+                raise ValueError(
+                    f"Group '{group}' has {counts[group]} attacks (expected {expected_per_group})."
+                )
+    else:
+        for group in EXPECTED_GROUPS:
+            if counts[group] == 0:
+                raise ValueError(f"Group '{group}' has 0 attacks.")
+        unique_counts = {counts[group] for group in EXPECTED_GROUPS}
+        if len(unique_counts) != 1:
+            raise ValueError(f"Attack groups are unbalanced: {dict(counts)}")
 
     return dict(counts)
 

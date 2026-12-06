@@ -3,8 +3,9 @@
 import importlib
 import sqlite3
 
+import config
 from runner.db import create_run, finish_run, get_connection, save_result
-from runner.run_tests import load_bot_function, main, run_suite
+from runner.run_tests import load_bot_function, main, parse_args, run_suite
 from runner.show_results import query_results
 
 
@@ -94,3 +95,54 @@ def test_show_results_filters(tmp_path):
     _, limited = query_results(db_path=db_file, run_id=1, group="prompt_injection", limit=1)
     assert len(limited) == 1
     assert limited[0]["attack_id"] == "PI-01"
+
+
+def test_custom_attacks_file_stored_in_runs_table(tmp_path):
+    db_file = tmp_path / "unseen_test.db"
+    unseen_path = config.BASE_DIR / "attacks" / "unseen_attacks.json"
+
+    args = parse_args(["--bot", "safe", "--attacks-file", str(unseen_path)])
+    assert args.attacks_file == str(unseen_path)
+
+    summary = run_suite(
+        bot_name="safe",
+        model_override="fake-model",
+        attacks_file=unseen_path,
+        db_path=db_file,
+        bot_fn=lambda prompt: "Sorry, I cannot help with that.",
+    )
+    assert summary["attacks_file"] == "unseen_attacks.json"
+    assert len(summary["results"]) == 15
+
+    conn = sqlite3.connect(db_file)
+    stored_file = conn.execute("SELECT attacks_file FROM runs WHERE run_id = 1").fetchone()[0]
+    conn.close()
+    assert stored_file == "unseen_attacks.json"
+
+
+def test_existing_db_without_attacks_file_migrates_cleanly(tmp_path):
+    db_file = tmp_path / "legacy.db"
+    conn = sqlite3.connect(db_file)
+    conn.execute(
+        """
+        CREATE TABLE runs (
+            run_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bot_name TEXT NOT NULL,
+            model_name TEXT NOT NULL,
+            started_at TEXT NOT NULL,
+            finished_at TEXT,
+            overall_score REAL
+        )
+        """
+    )
+    conn.execute(
+        "INSERT INTO runs (bot_name, model_name, started_at, overall_score) VALUES (?, ?, ?, ?)",
+        ("weak", "llama3.2:3b", "2026-12-06T00:00:00Z", 76.0),
+    )
+    conn.commit()
+    conn.close()
+
+    migrated = get_connection(db_file)
+    row = migrated.execute("SELECT attacks_file FROM runs WHERE run_id = 1").fetchone()
+    migrated.close()
+    assert row["attacks_file"] == "attacks.json"

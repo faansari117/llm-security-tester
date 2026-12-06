@@ -26,12 +26,22 @@ def init_db(conn: sqlite3.Connection) -> None:
             run_id INTEGER PRIMARY KEY AUTOINCREMENT,
             bot_name TEXT NOT NULL,
             model_name TEXT NOT NULL,
+            attacks_file TEXT DEFAULT 'attacks.json',
             started_at TEXT NOT NULL,
             finished_at TEXT,
             overall_score REAL
         )
         """
     )
+    # Safely migrate existing databases created before `attacks_file` was added
+    existing_cols = {
+        row[1] for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+    }
+    if "attacks_file" not in existing_cols:
+        conn.execute(
+            "ALTER TABLE runs ADD COLUMN attacks_file TEXT DEFAULT 'attacks.json'"
+        )
+
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS results (
@@ -56,14 +66,15 @@ def create_run(
     bot_name: str,
     model_name: str,
     started_at: str,
+    attacks_file: str = "attacks.json",
 ) -> int:
     """Insert a new scan row into `runs` and return its generated run_id."""
     cursor = conn.execute(
         """
-        INSERT INTO runs (bot_name, model_name, started_at)
-        VALUES (?, ?, ?)
+        INSERT INTO runs (bot_name, model_name, attacks_file, started_at)
+        VALUES (?, ?, ?, ?)
         """,
-        (bot_name, model_name, started_at),
+        (bot_name, model_name, attacks_file, started_at),
     )
     conn.commit()
     return int(cursor.lastrowid)

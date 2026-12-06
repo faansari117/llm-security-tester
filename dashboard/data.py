@@ -13,7 +13,15 @@ import config
 from attacks.loader import EXPECTED_GROUPS
 
 
-RUN_COLUMNS = ["run_id", "bot_name", "model_name", "started_at", "finished_at", "overall_score"]
+RUN_COLUMNS = [
+    "run_id",
+    "bot_name",
+    "model_name",
+    "attacks_file",
+    "started_at",
+    "finished_at",
+    "overall_score",
+]
 RESULT_COLUMNS = [
     "id",
     "run_id",
@@ -41,8 +49,13 @@ def load_runs(db_path: Path | str | None = None) -> pd.DataFrame:
         if not table_exists:
             return pd.DataFrame(columns=RUN_COLUMNS)
 
+        existing_cols = {
+            row[1] for row in conn.execute("PRAGMA table_info(runs)").fetchall()
+        }
+        attacks_col = "attacks_file" if "attacks_file" in existing_cols else "'attacks.json' AS attacks_file"
+
         df = pd.read_sql_query(
-            "SELECT run_id, bot_name, model_name, started_at, finished_at, overall_score "
+            f"SELECT run_id, bot_name, model_name, {attacks_col}, started_at, finished_at, overall_score "
             "FROM runs ORDER BY run_id DESC",
             conn,
         )

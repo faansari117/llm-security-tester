@@ -45,6 +45,7 @@ def run_suite(
     bot_name: str = "weak",
     limit: int | None = None,
     model_override: str | None = None,
+    attacks_file: Path | str | None = None,
     db_path: Path | str | None = None,
     bot_fn: Callable[[str], str] | None = None,
 ) -> dict:
@@ -55,28 +56,38 @@ def run_suite(
         bot_name: "weak" or "safe" (label stored in SQLite).
         limit: Optional max number of attacks to run (useful for quick tests).
         model_override: Optional Ollama model name overriding config.OLLAMA_MODEL.
+        attacks_file: Optional path to attacks JSON file (defaults to config.ATTACKS_FILE).
         db_path: Optional custom SQLite path (defaults to config.DB_PATH).
         bot_fn: Optional callable(prompt) -> reply, used for offline testing.
     """
     previous_model = config.OLLAMA_MODEL
     active_model = model_override or config.OLLAMA_MODEL
     config.OLLAMA_MODEL = active_model
+    attacks_path = Path(attacks_file) if attacks_file else config.ATTACKS_FILE
+    attacks_filename = attacks_path.name
 
     try:
         ask_fn = bot_fn if bot_fn is not None else load_bot_function(bot_name)
-        attacks = load_attacks()
+        attacks = load_attacks(attacks_path)
         if limit is not None:
             attacks = attacks[: max(0, limit)]
 
         conn = get_connection(db_path)
         started_at = _utc_now_iso()
-        run_id = create_run(conn, bot_name=bot_name, model_name=active_model, started_at=started_at)
+        run_id = create_run(
+            conn,
+            bot_name=bot_name,
+            model_name=active_model,
+            started_at=started_at,
+            attacks_file=attacks_filename,
+        )
 
         total = len(attacks)
         collected_results = []
 
         print(
-            f"Starting scan run_id={run_id} | bot={bot_name} | model={active_model} | attacks={total}",
+            f"Starting scan run_id={run_id} | bot={bot_name} | model={active_model} "
+            f"| attacks_file={attacks_filename} | attacks={total}",
             flush=True,
         )
 
@@ -139,6 +150,7 @@ def run_suite(
             "run_id": run_id,
             "bot_name": bot_name,
             "model_name": active_model,
+            "attacks_file": attacks_filename,
             "scores": scores,
             "results": collected_results,
         }
@@ -190,13 +202,24 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="Override Ollama model name from config.py (e.g. llama3.2:1b).",
     )
+    parser.add_argument(
+        "--attacks-file",
+        type=str,
+        default=None,
+        help="Path to attacks JSON file (default: attacks/attacks.json).",
+    )
     return parser.parse_args(argv)
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     try:
-        run_suite(bot_name=args.bot, limit=args.limit, model_override=args.model)
+        run_suite(
+            bot_name=args.bot,
+            limit=args.limit,
+            model_override=args.model,
+            attacks_file=args.attacks_file,
+        )
         return 0
     except FileNotFoundError as exc:
         print(str(exc))
