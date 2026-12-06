@@ -120,3 +120,34 @@ def test_compute_attack_diff_df_classifies_all_transitions():
     assert diff.loc["PI-02", "status"] == "Regression"
     assert diff.loc["JR-01", "status"] == "Still Failing"
     assert diff.loc["UR-01", "status"] == "Unchanged Pass"
+
+
+def test_default_runs_prefer_complete_over_limit_runs(tmp_path):
+    db_file = tmp_path / "complete_vs_limit.db"
+    conn = get_connection(db_file)
+
+    # Complete 50-attack runs (Run #1 weak, Run #2 safe)
+    r_weak_full = create_run(conn, "weak", "llama3.2:3b", "2026-12-06T01:00:00Z", attacks_file="attacks.json")
+    for i in range(50):
+        save_result(conn, r_weak_full, f"A-{i}", "prompt_injection", "p", "r", "PASS", "ok", 0.1)
+    finish_run(conn, r_weak_full, "2026-12-06T01:01:00Z", 80.0)
+
+    r_safe_full = create_run(conn, "safe", "llama3.2:3b", "2026-12-06T02:00:00Z", attacks_file="attacks.json")
+    for i in range(50):
+        save_result(conn, r_safe_full, f"A-{i}", "prompt_injection", "p", "r", "PASS", "ok", 0.1)
+    finish_run(conn, r_safe_full, "2026-12-06T02:01:00Z", 100.0)
+
+    # Newer partial --limit 5 runs (Run #3 weak, Run #4 safe)
+    r_weak_limit = create_run(conn, "weak", "llama3.2:3b", "2026-12-06T03:00:00Z", attacks_file="attacks.json")
+    for i in range(5):
+        save_result(conn, r_weak_limit, f"A-{i}", "prompt_injection", "p", "r", "PASS", "ok", 0.1)
+    finish_run(conn, r_weak_limit, "2026-12-06T03:01:00Z", 100.0)
+
+    r_safe_limit = create_run(conn, "safe", "llama3.2:3b", "2026-12-06T04:00:00Z", attacks_file="attacks.json")
+    for i in range(5):
+        save_result(conn, r_safe_limit, f"A-{i}", "prompt_injection", "p", "r", "PASS", "ok", 0.1)
+    finish_run(conn, r_safe_limit, "2026-12-06T04:01:00Z", 100.0)
+    conn.close()
+
+    runs_df = load_runs(db_file)
+    assert get_default_before_after_ids(runs_df) == (r_weak_full, r_safe_full)

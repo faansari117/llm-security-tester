@@ -4,6 +4,7 @@ Data-loading and aggregation helpers for dashboard/app.py.
 Reads only from SQLite (results/results.db) and never calls Ollama.
 """
 
+import json
 from pathlib import Path
 import sqlite3
 
@@ -21,6 +22,7 @@ RUN_COLUMNS = [
     "started_at",
     "finished_at",
     "overall_score",
+    "result_count",
 ]
 RESULT_COLUMNS = [
     "id",
@@ -55,8 +57,15 @@ def load_runs(db_path: Path | str | None = None) -> pd.DataFrame:
         attacks_col = "attacks_file" if "attacks_file" in existing_cols else "'attacks.json' AS attacks_file"
 
         df = pd.read_sql_query(
-            f"SELECT run_id, bot_name, model_name, {attacks_col}, started_at, finished_at, overall_score "
-            "FROM runs ORDER BY run_id DESC",
+            f"""
+            SELECT r.run_id, r.bot_name, r.model_name, {attacks_col},
+                   r.started_at, r.finished_at, r.overall_score,
+                   COUNT(res.id) AS result_count
+            FROM runs r
+            LEFT JOIN results res ON r.run_id = res.run_id
+            GROUP BY r.run_id
+            ORDER BY r.run_id DESC
+            """,
             conn,
         )
         return df
@@ -89,17 +98,51 @@ def load_run_results(run_id: int, db_path: Path | str | None = None) -> pd.DataF
         conn.close()
 
 
-def get_default_before_after_ids(runs_df: pd.DataFrame) -> tuple[int | None, int | None]:
-    """Pick default Before (latest weak run) and After (latest safe run) IDs, preferring attacks.json."""
-    if runs_df.empty:
-        return None, None
+def get_expected_attack_count(attacks_file: str = "attacks.json") -> int | None:
+    """Return the number of attacks defined in attacks/<attacks_file>, or None if missing."""
+    path = config.BASE_DIR / "attacks" / Path(attacks_file).name
+    if not path.exists():
+        return None
+    with path.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    return len(data) if isinstance(data, list) else None
 
-    main_pool = (
-        runs_df[runs_df["attacks_file"] == "attacks.json"]
+
+def filter_complete_runs(runs_df: pd.DataFrame, attacks_file: str = "attacks.json") -> pd.DataFrame:
+    """
+    Return runs for `attacks_file` whose stored result count equals the full attack file size.
+    Falls back to all runs for `attacks_file` if no complete runs exist (e.g. small test DBs).
+    """
+    if runs_df.empty:
+        return runs_df
+
+    file_runs = (
+        runs_df[runs_df["attacks_file"] == attacks_file]
         if "attacks_file" in runs_df.columns
         else runs_df
     )
-    pool = main_pool if not main_pool.empty else runs_df
+    if file_runs.empty:
+        return file_runs
+
+    expected = get_expected_attack_count(attacks_file)
+    if expected is not None and "result_count" in file_runs.columns:
+        complete = file_runs[file_runs["result_count"] == expected]
+        if not complete.empty:
+            return complete
+    return file_runs
+
+
+def get_default_before_after_ids(runs_df: pd.DataFrame) -> tuple[int | None, int | None]:
+    """
+    Pick default Before (latest complete weak run) and After (latest complete safe run) IDs,
+    preferring complete runs on attacks.json over partial --limit runs.
+    """
+    if runs_df.empty:
+        return None, None
+
+    pool = filter_complete_runs(runs_df, "attacks.json")
+    if pool.empty:
+        pool = runs_df
 
     weak_runs = pool[pool["bot_name"] == "weak"]
     if weak_runs.empty:

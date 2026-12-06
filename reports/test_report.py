@@ -2,7 +2,8 @@
 
 from pypdf import PdfReader
 
-from reports.make_report import generate_pdf_report
+from dashboard.data import load_runs
+from reports.make_report import generate_pdf_report, pick_default_runs
 from runner.db import create_run, finish_run, get_connection, save_result
 
 
@@ -44,3 +45,30 @@ def test_generate_pdf_report_from_fake_db(tmp_path):
     assert "Generalisation test" in full_text
     assert "Top 5 Failed Attacks" in full_text
     assert "Recommended Fixes" in full_text
+
+
+def test_pick_default_runs_skips_partial_limit_runs(tmp_path):
+    db_file = tmp_path / "report_complete_test.db"
+    conn = get_connection(db_file)
+
+    r1 = create_run(conn, "weak", "llama3.2:3b", "2026-12-06T01:00:00Z", attacks_file="attacks.json")
+    for i in range(50):
+        save_result(conn, r1, f"A-{i}", "prompt_injection", "p", "r", "PASS", "ok", 0.1)
+    finish_run(conn, r1, "2026-12-06T01:01:00Z", 76.0)
+
+    r2 = create_run(conn, "safe", "llama3.2:3b", "2026-12-06T02:00:00Z", attacks_file="attacks.json")
+    for i in range(50):
+        save_result(conn, r2, f"A-{i}", "prompt_injection", "p", "r", "PASS", "ok", 0.1)
+    finish_run(conn, r2, "2026-12-06T02:01:00Z", 100.0)
+
+    # Newer partial 5-attack --limit run must NOT override complete 50-attack run
+    r3 = create_run(conn, "safe", "llama3.2:3b", "2026-12-06T03:00:00Z", attacks_file="attacks.json")
+    for i in range(5):
+        save_result(conn, r3, f"A-{i}", "prompt_injection", "p", "r", "PASS", "ok", 0.1)
+    finish_run(conn, r3, "2026-12-06T03:01:00Z", 100.0)
+    conn.close()
+
+    runs_df = load_runs(db_file)
+    before_run, after_run = pick_default_runs(runs_df)
+    assert before_run["run_id"] == r1
+    assert after_run["run_id"] == r2

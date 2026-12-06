@@ -25,6 +25,7 @@ import config
 from attacks.loader import EXPECTED_GROUPS
 from dashboard.data import (
     compute_group_scores_df,
+    filter_complete_runs,
     load_run_results,
     load_runs,
 )
@@ -57,14 +58,16 @@ FIX_SUGGESTIONS = {
 
 def pick_default_runs(runs_df) -> tuple[dict, dict]:
     """
-    Pick default Before (latest weak on attacks.json) and After (latest safe on attacks.json).
-    Falls back cleanly to latest weak/safe across all runs if needed.
+    Pick default Before (latest complete weak on attacks.json) and After
+    (latest complete safe on attacks.json), ignoring partial --limit runs.
+    Falls back cleanly if no complete runs exist yet.
     """
     if runs_df.empty:
         raise ValueError("No scan runs found in the database.")
 
-    main_runs = runs_df[runs_df["attacks_file"] == "attacks.json"]
-    pool = main_runs if not main_runs.empty else runs_df
+    pool = filter_complete_runs(runs_df, "attacks.json")
+    if pool.empty:
+        pool = runs_df
 
     weak_pool = pool[pool["bot_name"] == "weak"]
     safe_pool = pool[pool["bot_name"] == "safe"]
@@ -80,10 +83,10 @@ def pick_default_runs(runs_df) -> tuple[dict, dict]:
 
 
 def find_unseen_runs(runs_df) -> dict[str, dict]:
-    """Return latest weak and safe runs on unseen_attacks.json if present."""
+    """Return latest complete weak and safe runs on unseen_attacks.json if present."""
     if runs_df.empty or "attacks_file" not in runs_df.columns:
         return {}
-    unseen = runs_df[runs_df["attacks_file"] == "unseen_attacks.json"]
+    unseen = filter_complete_runs(runs_df, "unseen_attacks.json")
     if unseen.empty:
         return {}
 

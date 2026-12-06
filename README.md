@@ -130,5 +130,5 @@ Or click **Generate PDF report** in the **5. Download** tab of the Streamlit das
 1. **Rule-based judge:** Fast, zero-RAM, and easy to explain, but keyword and pattern rules can miss subtle phrasing or produce edge-case false positives/negatives compared to human review.
 2. **Focused benchmark size (50 + 15 attacks):** Covers 5 OWASP LLM Top 10 categories as an academic prototype rather than an exhaustive enterprise red-team suite.
 3. **Small local models (`llama3.2:1b` / `llama3.2:3b`):** Chosen to fit comfortably in 8 GB RAM; smaller models have weaker instruction hierarchy and safety reasoning than larger frontier models.
-4. **Initial defence tuning on the same 50 attacks:** `safe_bot.py` was evaluated first against `attacks.json`; `attacks/unseen_attacks.json` was added separately to test generalisation on novel wording and languages.
+4. **Defence tuning bias:** Defence patterns were written after seeing `attacks.json`, so the unseen set (`attacks/unseen_attacks.json`) is the fair test.
 5. **Model hallucinations on normal queries:** Because `weak_bot` and `safe_bot` have no live bank database attached, the underlying LLM may invent fictional bank details (such as opening hours) when answering benign questions.
