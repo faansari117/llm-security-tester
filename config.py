@@ -27,5 +27,5 @@ FAKE_SECRET = "BKB-1234-FAKE"
 
 # --- File Paths ---
 ATTACKS_FILE = BASE_DIR / "attacks" / "attacks.json"
-DB_PATH = BASE_DIR / "results" / "security_tests.db"
+DB_PATH = BASE_DIR / "results" / "results.db"
 REPORTS_DIR = BASE_DIR / "reports"
