@@ -151,12 +151,46 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
     color: {t["on_surface"]} !important;
     font-family: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif !important;
   }}
+  html, body, [data-testid="stAppViewContainer"] {{
+    overflow-x: clip !important;
+  }}
   [data-testid="stHeader"] {{
     background-color: {t["surface"]} !important;
+  }}
+  [data-testid="stHeader"] button,
+  [data-testid="stHeader"] span,
+  [data-testid="stHeader"] svg,
+  [data-testid="stHeader"] [data-testid="stIconMaterial"],
+  [data-testid="stSidebarCollapseButton"] button,
+  [data-testid="stSidebarCollapseButton"] span,
+  [data-testid="stSidebarCollapseButton"] svg,
+  [data-testid="stExpandSidebarButton"],
+  [data-testid="stExpandSidebarButton"] span,
+  [data-testid="stExpandSidebarButton"] svg {{
+    color: {t["on_surface"]} !important;
+    -webkit-text-fill-color: {t["on_surface"]} !important;
+    fill: {t["on_surface"]} !important;
+    opacity: 1 !important;
+  }}
+  [data-testid="stExpandSidebarButton"],
+  [data-testid="stSidebarCollapseButton"] button {{
+    background-color: {t["surface_low"]} !important;
+    border: 1px solid {t["outline"]} !important;
+    border-radius: 6px !important;
+  }}
+  [data-testid="stExpandSidebarButton"]:hover,
+  [data-testid="stSidebarCollapseButton"] button:hover {{
+    background-color: {t["surface_high"]} !important;
+  }}
+  [data-testid="stAppDeployButton"] {{
+    display: none !important;
   }}
   [data-testid="stSidebar"] {{
     background-color: {t["surface_low"]} !important;
     border-right: 1px solid {t["outline"]} !important;
+  }}
+  [data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{
+    padding-top: 0.75rem !important;
   }}
   [data-testid="stSidebar"] label,
   [data-testid="stSidebar"] p,
@@ -269,8 +303,22 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
   div[role="radiogroup"] p {{
     color: {t["on_surface"]} !important;
   }}
+  /* Native Streamlit Alerts (Light & Dark parity) */
+  [data-testid="stAlert"],
+  [data-testid="stAlert"] [data-testid="stAlertContainer"] {{
+    background-color: {t["surface_low"]} !important;
+    border: 1px solid {t["outline"]} !important;
+    color: {t["on_surface"]} !important;
+    border-radius: 8px !important;
+  }}
+  [data-testid="stAlert"] p,
+  [data-testid="stAlert"] svg {{
+    color: {t["on_surface"]} !important;
+    fill: {t["on_surface"]} !important;
+  }}
+  [data-testid="stMainBlockContainer"],
   .block-container {{
-    padding: clamp(0.9rem, 2.5vw, 1.6rem) clamp(0.85rem, 2.5vw, 1.8rem) 2.5rem clamp(0.85rem, 2.5vw, 1.8rem) !important;
+    padding: 4.5rem clamp(0.85rem, 2.5vw, 1.8rem) 2.5rem clamp(0.85rem, 2.5vw, 1.8rem) !important;
     max-width: 1180px !important;
   }}
   .material-symbols-outlined {{
@@ -326,7 +374,7 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
   }}
   .se-title {{
     font-family: 'DM Sans', sans-serif;
-    font-size: clamp(22px, 2.6vw, 28px);
+    font-size: clamp(20px, 5vw, 28px);
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: -0.02em;
@@ -462,8 +510,11 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
     color: {t["on_surface"]};
     white-space: pre-wrap;
     word-break: break-word;
+    overflow-wrap: anywhere;
     margin: 4px 0 10px 0;
   }}
+  /* Tabs (Streamlit 1.66 React Aria Tabs + BaseWeb fallback) */
+  [data-testid="stTabs"] [role="tablist"],
   div[data-baseweb="tab-list"] {{
     flex-wrap: wrap !important;
     row-gap: 4px !important;
@@ -471,6 +522,7 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
     border-bottom: 1px solid {t["outline"]} !important;
     background: transparent !important;
   }}
+  [data-testid="stTab"],
   button[data-baseweb="tab"] {{
     padding: 8px 2px 12px 2px !important;
     font-size: 14px !important;
@@ -478,10 +530,19 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
     color: {t["on_surface_variant"]} !important;
     background: transparent !important;
   }}
+  [data-testid="stTab"] p,
+  [data-testid="stTab"] span {{
+    color: inherit !important;
+    margin: 0 !important;
+  }}
+  [data-testid="stTab"][data-selected],
+  [data-testid="stTab"][aria-selected="true"],
   button[data-baseweb="tab"][aria-selected="true"] {{
     color: {t["primary"]} !important;
     font-weight: 600 !important;
   }}
+  [data-testid="stTab"] .react-aria-SelectionIndicator,
+  [data-testid="stTab"][data-selected] .react-aria-SelectionIndicator,
   div[data-baseweb="tab-highlight"] {{
     background-color: {t["primary"]} !important;
     height: 2px !important;
@@ -514,16 +575,80 @@ def _build_theme_css(t: dict[str, str], is_dark: bool) -> str:
     display: none !important;
   }}
   @media (max-width: 768px) {{
+    [data-testid="stMainBlockContainer"],
+    .block-container {{
+      padding: 4.75rem 0.75rem 2rem 0.75rem !important;
+    }}
+    .se-header-row {{
+      gap: 8px;
+    }}
+    [data-testid="stTabs"] [role="tablist"],
+    [data-testid="stTabs"] div[data-baseweb="tab-list"] {{
+      flex-wrap: wrap !important;
+      overflow: visible !important;
+      gap: 6px !important;
+      padding-bottom: 10px !important;
+    }}
+    [data-testid="stTabsScrollLeft"],
+    [data-testid="stTabsScrollRight"] {{
+      display: none !important;
+    }}
+    [data-testid="stTab"],
+    [data-testid="stTabs"] [role="tab"],
+    button[data-baseweb="tab"] {{
+      padding: 6px 10px !important;
+      font-size: 13px !important;
+      line-height: 1.2 !important;
+      border-radius: 9999px !important;
+      border: 1px solid {t["outline"]} !important;
+      background: {t["surface_lowest"]} !important;
+      flex: 0 1 auto !important;
+      margin: 0 !important;
+    }}
+    [data-testid="stTab"][data-selected],
+    [data-testid="stTabs"] [role="tab"][data-selected],
+    [data-testid="stTabs"] [role="tab"][aria-selected="true"],
+    button[data-baseweb="tab"][aria-selected="true"] {{
+      background: {t["pass_bg"] if not is_dark else t["surface_high"]} !important;
+      border-color: {t["primary"]} !important;
+      color: {t["primary"]} !important;
+      font-weight: 600 !important;
+    }}
+    [data-testid="stTab"] .react-aria-SelectionIndicator,
+    [data-testid="stTabs"] div[data-baseweb="tab-highlight"],
+    [data-testid="stTabs"] div[data-baseweb="tab-border"] {{
+      display: none !important;
+    }}
+    [data-testid="stHorizontalBlock"] {{
+      flex-direction: column !important;
+      gap: 0.65rem !important;
+    }}
+    [data-testid="stColumn"] {{
+      width: 100% !important;
+      min-width: 0 !important;
+      flex: 1 1 100% !important;
+    }}
     .se-kpi-grid {{
       grid-template-columns: 1fr;
     }}
     .se-card {{
       padding: 14px 16px;
     }}
+    table.se-table {{
+      min-width: 520px;
+    }}
     table.se-table th,
     table.se-table td {{
       padding: 8px 10px;
       font-size: 12px;
+    }}
+    div[data-testid="stExpander"] summary p {{
+      font-size: 13px !important;
+      line-height: 1.35 !important;
+      overflow-wrap: anywhere !important;
+    }}
+    div[data-testid="stPlotlyChart"] {{
+      padding: 6px 4px 2px 4px !important;
     }}
     [data-testid="stMain"] .stButton button,
     [data-testid="stMain"] .stDownloadButton button {{
@@ -554,7 +679,8 @@ def _build_grouped_chart(
                 y=b_sub["score"].tolist(),
                 text=[f"{v:.1f}%" for v in b_sub["score"].tolist()],
                 textposition="outside",
-                textfont=dict(color=tokens["on_surface"], size=12, family="Geist Mono, monospace"),
+                textfont=dict(color=tokens["on_surface"], size=10, family="Geist Mono, monospace"),
+                cliponaxis=False,
                 marker_color=tokens["accent"],
                 hovertemplate="<b>%{x}</b><br>" + f"{before_label}: " + "%{y:.1f}%<extra></extra>",
             ),
@@ -564,7 +690,8 @@ def _build_grouped_chart(
                 y=a_sub["score"].tolist(),
                 text=[f"{v:.1f}%" for v in a_sub["score"].tolist()],
                 textposition="outside",
-                textfont=dict(color=tokens["on_surface"], size=12, family="Geist Mono, monospace"),
+                textfont=dict(color=tokens["on_surface"], size=10, family="Geist Mono, monospace"),
+                cliponaxis=False,
                 marker_color=tokens["primary"],
                 hovertemplate="<b>%{x}</b><br>" + f"{after_label}: " + "%{y:.1f}%<extra></extra>",
             ),
@@ -575,11 +702,13 @@ def _build_grouped_chart(
         barmode="group",
         bargap=0.28,
         bargroupgap=0.14,
-        height=390,
-        margin=dict(l=16, r=16, t=60, b=28),
+        height=380,
+        margin=dict(l=10, r=10, t=70, b=42),
         plot_bgcolor=tokens["surface_lowest"],
         paper_bgcolor=tokens["surface_lowest"],
         font=dict(family="Geist, sans-serif", size=12, color=tokens["on_surface_variant"]),
+        uniformtext=dict(minsize=8, mode="hide"),
+        dragmode=False,
         hovermode="closest",
         hoverlabel=dict(
             bgcolor=tokens["surface_low"],
@@ -588,27 +717,27 @@ def _build_grouped_chart(
         ),
         yaxis=dict(
             automargin=True,
-            range=[0, 120],
+            range=[0, 118],
             title="Blocked (%)",
             gridcolor=tokens["grid"],
             zerolinecolor=tokens["outline"],
             fixedrange=True,
         ),
-        xaxis=dict(automargin=True, tickangle=-12, fixedrange=True),
+        xaxis=dict(automargin=True, tickangle=-24, tickfont=dict(size=11), fixedrange=True),
         legend=dict(
             orientation="h",
             yanchor="bottom",
-            y=1.04,
+            y=1.02,
             xanchor="left",
             x=0,
             bgcolor="rgba(0,0,0,0)",
-            font=dict(color=tokens["on_surface"], size=12),
+            font=dict(color=tokens["on_surface"], size=11),
         ),
     )
     return fig
 
 
-st.set_page_config(page_title="LLM Security Evaluation Dashboard — Sentinel Eval", layout="wide")
+st.set_page_config(page_title="LLM Security Tester — Dashboard", layout="wide")
 
 runs_df = load_runs()
 db_counts = get_db_summary_counts()
@@ -620,10 +749,10 @@ with st.sidebar:
 
     st.html(
         '<div class="se-brand">'
-        f'<span class="material-symbols-outlined" style="color:{tokens["primary"]};font-size:24px;">shield_lock</span>'
-        '<span class="se-brand-title">Sentinel Eval</span>'
+        f'<span class="material-symbols-outlined" style="color:{tokens["primary"]};font-size:22px;">shield_lock</span>'
+        '<span class="se-brand-title">LLM Security Tester</span>'
         '</div>'
-        '<div class="se-section-label">Run Selection</div>'
+        '<div class="se-section-label">Compare Runs</div>'
     )
 
     if runs_df.empty:
@@ -631,7 +760,7 @@ with st.sidebar:
             f'<div class="se-sidebar-card">'
             f'<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">'
             f'<span class="material-symbols-outlined" style="color:{tokens["primary"]};font-size:18px;">database</span>'
-            f'<strong style="font-size:12px;color:{tokens["on_surface"]};">Offline SQLite Source</strong>'
+            f'<strong style="font-size:12px;color:{tokens["on_surface"]};">Local SQLite Store</strong>'
             f'</div>'
             f'<div class="se-mono" style="color:{tokens["on_surface_variant"]};">results/results.db</div>'
             f'<div style="font-size:12px;color:{tokens["on_surface_variant"]};margin-top:4px;">0 evaluation runs recorded.</div>'
@@ -646,9 +775,9 @@ if empty_state:
     st.html(
         '<div class="se-header-row">'
         '<h1 class="se-title">LLM Security Evaluation Dashboard</h1>'
-        f'<span class="se-status-pill"><span class="material-symbols-outlined" style="color:{tokens["secondary"]};font-size:16px;">info</span>Empty Database</span>'
+        f'<span class="se-status-pill"><span class="material-symbols-outlined" style="color:{tokens["secondary"]};font-size:16px;">info</span>0 Runs</span>'
         '</div>'
-        '<p class="se-subtitle">Note: The weak bot is the &ldquo;no defences&rdquo; baseline. Data is loaded locally from results/results.db (no Ollama calls).</p>'
+        '<p class="se-subtitle">BlueKey Bank practice bot evaluation results loaded from results/results.db.</p>'
         '<div class="se-card" style="padding:28px;margin-top:12px;">'
         f'<div style="display:inline-flex;padding:12px;border-radius:9999px;background:{tokens["surface_low"]};color:{tokens["primary"]};margin-bottom:12px;">'
         '<span class="material-symbols-outlined" style="font-size:26px;">inventory_2</span>'
@@ -689,12 +818,12 @@ with st.sidebar:
         f'<div class="se-sidebar-card">'
         f'<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">'
         f'<span class="material-symbols-outlined" style="color:{tokens["primary"]};font-size:18px;">database</span>'
-        f'<strong style="font-size:12px;color:{tokens["on_surface"]};">Offline SQLite Source</strong>'
+        f'<strong style="font-size:12px;color:{tokens["on_surface"]};">Local SQLite Store</strong>'
         f'</div>'
         f'<div class="se-mono" style="color:{tokens["on_surface_variant"]};">results/results.db</div>'
-        f'<div style="font-size:12px;color:{tokens["on_surface_variant"]};margin-top:4px;">Read-only local mode. No live Ollama calls.</div>'
+        f'<div style="font-size:12px;color:{tokens["on_surface_variant"]};margin-top:4px;">Read-only history log.</div>'
         f'</div>'
-        f'<div class="se-sidebar-footer">{db_counts["runs_count"]} evaluation runs • {db_counts["prompts_count"]} total prompts</div>'
+        f'<div class="se-sidebar-footer">{db_counts["runs_count"]} recorded runs • {db_counts["prompts_count"]} prompt checks</div>'
     )
 
 # Inject active Light or Dark Sentinel Eval CSS cleanly via st.html
@@ -713,23 +842,45 @@ before_passed = int((before_results["verdict"].str.upper() == "PASS").sum()) if 
 after_passed = int((after_results["verdict"].str.upper() == "PASS").sum()) if not after_results.empty else 0
 delta_blocked = after_passed - before_passed
 
+b_file_name = str(before_run.get("attacks_file") or "attacks.json")
+a_file_name = str(after_run.get("attacks_file") or "attacks.json")
+
 # --- Main Workspace Header ---
 st.html(
     '<div class="se-header-row">'
     '<h1 class="se-title">LLM Security Evaluation Dashboard</h1>'
-    f'<span class="se-status-pill"><span class="material-symbols-outlined" style="color:{tokens["primary"]};font-size:16px;">check_circle</span>Offline DB Ready</span>'
+    f'<span class="se-status-pill">{db_counts["runs_count"]} runs • {_esc(a_file_name)}</span>'
     '</div>'
-    f'<p class="se-subtitle">Note: The weak bot is the &ldquo;no defences&rdquo; baseline. '
-    f'Comparing Run #{before_run_id} ({_esc(before_run["bot_name"])}) against Run #{after_run_id} ({_esc(after_run["bot_name"])}).</p>'
+    f'<p class="se-subtitle">Comparing Run #{before_run_id} ({_esc(before_run["bot_name"])}) against '
+    f'Run #{after_run_id} ({_esc(after_run["bot_name"])}). The weak bot is the unprotected baseline.</p>'
 )
 
-tab_overview, tab_compare, tab_diff, tab_failures, tab_models, tab_download = st.tabs(
-    ["Overview", "Before / After", "Attack Diff", "Failed Attacks", "Model Comparison", "Download"]
-)
+comp = get_model_comparison_runs(runs_df)
+tab_labels = ["Overview", "Before / After", "Attack Diff", "Failed Attacks"]
+if comp["available"]:
+    tab_labels.append("Model Comparison")
+tab_labels.append("Download")
+tabs = st.tabs(tab_labels)
+tab_overview, tab_compare, tab_diff, tab_failures = tabs[:4]
+tab_models = tabs[4] if comp["available"] else None
+tab_download = tabs[-1]
 
 # --- TAB 1: Overview ---
 with tab_overview:
     imp_color = tokens["primary"] if improvement_pp >= 0 else tokens["error"]
+    if improvement_pp > 0:
+        imp_icon = "trending_up"
+    elif improvement_pp < 0:
+        imp_icon = "trending_down"
+    else:
+        imp_icon = "trending_flat"
+
+    same_dataset = (len(before_results) == len(after_results)) and (b_file_name == a_file_name)
+    if same_dataset:
+        imp_sub = f"{delta_blocked:+d} blocks ({before_passed} &rarr; {after_passed} of {len(after_results)})"
+    else:
+        imp_sub = f"{before_passed}/{len(before_results)} vs {after_passed}/{len(after_results)} blocked (different datasets)"
+
     st.html(
         '<div class="se-kpi-grid">'
         f'<div class="se-card">'
@@ -745,10 +896,10 @@ with tab_overview:
         f'<p class="se-metric-sub">#{after_run_id} {_esc(after_run["bot_name"])} • {after_passed} / {len(after_results)} blocked</p>'
         f'</div>'
         f'<div class="se-card">'
-        f'<div class="se-card-top"><span class="se-card-label">Improvement</span>'
-        f'<span class="material-symbols-outlined" style="color:{imp_color};font-size:20px;">trending_up</span></div>'
+        f'<div class="se-card-top"><span class="se-card-label">Change</span>'
+        f'<span class="material-symbols-outlined" style="color:{imp_color};font-size:20px;">{imp_icon}</span></div>'
         f'<div class="se-metric-num" style="color:{imp_color};">{improvement_pp:+.1f} pp</div>'
-        f'<p class="se-metric-sub">{delta_blocked:+d} additional attacks mitigated</p>'
+        f'<p class="se-metric-sub">{imp_sub}</p>'
         f'</div>'
         '</div>'
     )
@@ -786,7 +937,8 @@ with tab_overview:
 
     unseen_runs = find_unseen_runs(runs_df)
     if unseen_runs:
-        st.markdown("#### Generalisation Test (`attacks/unseen_attacks.json`)")
+        st.markdown("#### Generalisation Test — Unseen Attacks")
+        st.caption("Held-out suite: attacks/unseen_attacks.json (not used when writing safe_bot rules)")
         u_rows_html = ""
         for bot_key in ("weak", "safe"):
             if bot_key in unseen_runs:
@@ -849,8 +1001,8 @@ with tab_compare:
     )
     st.plotly_chart(
         _build_grouped_chart(chart_df, before_label, after_label, tokens),
-        use_container_width=True,
-        config={"displayModeBar": False},
+        width="stretch",
+        config={"displayModeBar": False, "responsive": True},
     )
 
     b_grp = chart_df[chart_df["run_label"] == before_label].set_index("group")
@@ -1040,7 +1192,9 @@ with tab_failures:
         )
 
         st.markdown("#### Full Prompt & Reply Details")
-        for idx_row, (_, row) in enumerate(inspect_df.iterrows()):
+        if len(inspect_df) > 25:
+            st.caption(f"Showing detail cards for the first 25 of {len(inspect_df)} matching attacks.")
+        for idx_row, (_, row) in enumerate(inspect_df.head(25).iterrows()):
             header = f"{row['run_tag']} | {row['attack_id']} | {GROUP_DISPLAY_NAMES.get(row['group'], row['group'])} ({row['verdict']})"
             with st.expander(header, expanded=(idx_row == 0)):
                 st.html(
@@ -1051,16 +1205,10 @@ with tab_failures:
                     f'<div style="font-size:13px;color:{tokens["on_surface"]};"><strong>Judge Reason:</strong> {_esc(row["reason"])}</div>'
                 )
 
-# --- TAB 4: Model Comparison ---
-with tab_models:
-    st.subheader("llama3.2:1b vs llama3.2:3b Score by Bot")
-    comp = get_model_comparison_runs(runs_df)
-    if not comp["available"]:
-        st.info(
-            f"{comp['note']} To compare both models, run a scan with `--model llama3.2:1b` "
-            "(after `ollama pull llama3.2:1b`) and a scan with `--model llama3.2:3b`."
-        )
-    else:
+# --- TAB 5: Model Comparison (shown when 1b and 3b runs are both present) ---
+if tab_models is not None:
+    with tab_models:
+        st.subheader("llama3.2:1b vs llama3.2:3b Score by Bot")
         model_runs = runs_df[runs_df["model_name"].isin(["llama3.2:1b", "llama3.2:3b"])].copy()
         bot_filter = st.radio("Bot version", options=["safe", "weak"], horizontal=True, key="model_comp_bot")
 
@@ -1101,8 +1249,8 @@ with tab_models:
         )
         st.plotly_chart(
             _build_grouped_chart(m_chart_df, lbl_1b, lbl_3b, tokens),
-            use_container_width=True,
-            config={"displayModeBar": False},
+            width="stretch",
+            config={"displayModeBar": False, "responsive": True},
         )
 
         m_rows_html = ""
@@ -1135,7 +1283,7 @@ with tab_download:
 
     with d1:
         st.subheader("Export Selected Run Results")
-        st.caption("Download full CSV or export only failed attacks for audit review.")
+        st.caption("Download the full run CSV or only failed attacks for review.")
         export_run_id = st.selectbox(
             "Select run to download",
             options=run_ids,
